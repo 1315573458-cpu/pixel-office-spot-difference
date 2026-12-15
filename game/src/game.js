@@ -395,6 +395,8 @@ canvas.addEventListener("pointerdown", (event) => {
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  // Ignore key auto-repeat so holding H/P/R cannot burn hints or flicker pause.
+  if (event.repeat && (key === "h" || key === "p" || key === "r")) return;
   if (key === "h") useHint();
   else if (key === "p" || key === "escape") togglePause();
   else if (key === "r" && state.screen !== "menu") startLevel(state.levelIndex, state.levelIndex > 0);
