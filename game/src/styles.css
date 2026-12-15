@@ -83,3 +83,10 @@ button:disabled { opacity: .45; cursor: default; transform: none; }
 #message { margin: 0; font-size: 16px; font-weight: 700; flex: 1; min-width: 260px; }
 .keys { margin: 0; color: #b7a8d8; font-size: 13px; font-weight: 700; }
 @media (max-width: 900px) { .brand h1 { font-size: 19px; } .stat { min-width: 52px; } }
+
+#levelGrid { display: none; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px auto 4px; max-width: 520px; }
+#levelGrid.show { display: grid; }
+#levelGrid button { padding: 10px 4px 8px; border-radius: 14px; background: #fff; box-shadow: 0 4px 0 #e3b7d4; font-size: 13px; line-height: 1.35; }
+#levelGrid button b { display: block; font-size: 17px; }
+#levelGrid button .stars { color: #ffb84d; letter-spacing: 2px; font-size: 14px; }
+#levelGrid button .stars .off { color: #e3d5f2; }

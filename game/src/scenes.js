@@ -4,8 +4,12 @@
 
 const PALETTES = {
   day:       { wall: "#ffe9d6", wallLow: "#ffd9c2", floor: "#c98d5f", floorLine: "#b57a4e", sky: "#aee6ff", skyLow: "#e6f9ff", glow: "rgba(255,214,120,.35)" },
+  morning:   { wall: "#fff3d9", wallLow: "#ffe3ba", floor: "#cf9568", floorLine: "#ba7f52", sky: "#bdeaff", skyLow: "#fff6da", glow: "rgba(255,226,140,.45)" },
   afternoon: { wall: "#ffe3c8", wallLow: "#ffcfae", floor: "#c07f52", floorLine: "#a96f43", sky: "#ffd9a0", skyLow: "#fff0d0", glow: "rgba(255,180,90,.4)" },
+  rainy:     { wall: "#d9e2ee", wallLow: "#bccadd", floor: "#9a7a5c", floorLine: "#82644a", sky: "#8fa8c4", skyLow: "#c3d2e2", glow: "rgba(180,205,235,.35)" },
   dusk:      { wall: "#e8c8e0", wallLow: "#d3a8cc", floor: "#9c6a52", floorLine: "#86573f", sky: "#ffb28a", skyLow: "#ffe0c0", glow: "rgba(255,150,110,.45)" },
+  festival:  { wall: "#ffe0ec", wallLow: "#ffc7dd", floor: "#c98d5f", floorLine: "#b57a4e", sky: "#a8dcff", skyLow: "#ffeef7", glow: "rgba(255,170,210,.45)" },
+  evening:   { wall: "#cdb8e2", wallLow: "#b39bd1", floor: "#8f6550", floorLine: "#79543f", sky: "#7a6bb0", skyLow: "#c9a8d8", glow: "rgba(255,190,130,.45)" },
   night:     { wall: "#4a4470", wallLow: "#3c3760", floor: "#6e4f42", floorLine: "#5c4136", sky: "#232a52", skyLow: "#39406e", glow: "rgba(255,214,120,.5)" },
 };
 
@@ -51,7 +55,7 @@ function leaf(c, color, x, y, len, angle) {
   c.restore();
 }
 
-function drawWindow(c, p, changed) {
+function drawWindow(c, p, changed, mood) {
   fill(c, "#ffffff", 32, 52, 168, 188, 14);
   const grad = c.createLinearGradient(0, 60, 0, 232);
   grad.addColorStop(0, p.sky); grad.addColorStop(1, p.skyLow);
@@ -74,16 +78,35 @@ function drawWindow(c, p, changed) {
     fill(c, "#8d7bb8", x, y, w, h);
     fill(c, "#ffe9a8", x + 6, y + 8, 6, 8); fill(c, "#ffe9a8", x + w - 13, y + 16, 6, 8);
   }
+  if (mood === "rainy") {
+    c.strokeStyle = "rgba(230,242,255,.75)"; c.lineWidth = 2.4; c.lineCap = "round";
+    for (let i = 0; i < 26; i++) {
+      const x = 50 + ((i * 37) % 132), y = 70 + ((i * 53) % 140);
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y + 16); c.stroke();
+    }
+  }
   c.restore();
   line(c, "#ffffff", 116, 62, 116, 230, 7);
   line(c, "#ffffff", 42, 146, 190, 146, 7);
   // curtains
-  fill(c, "#ff8fb5", 30, 48, 26, 196, 12);
+  fill(c, changed.has("curtainColor") ? "#7b61c9" : "#ff8fb5", 30, 48, 26, 196, 12);
   fill(c, "#ff8fb5", 176, 48, 26, 196, 12);
-  fill(c, "#f2729c", 38, 48, 5, 196); fill(c, "#f2729c", 188, 48, 5, 196);
+  fill(c, changed.has("curtainColor") ? "#6449ad" : "#f2729c", 38, 48, 5, 196); fill(c, "#f2729c", 188, 48, 5, 196);
   circle(c, changed.has("curtainTie") ? "#43c6ac" : "#ffd93d", 196, 196, 10);
   circle(c, "#ffd93d", 36, 196, 10);
   fill(c, "#e8b48c", 26, 240, 180, 10, 5);
+  if (changed.has("windowBird")) {
+    // a round little bird on the sill
+    c.fillStyle = "#5cb8e6";
+    c.beginPath(); c.ellipse(150, 226, 15, 12, 0, 0, Math.PI * 2); c.fill();
+    circle(c, "#5cb8e6", 162, 216, 9);
+    c.fillStyle = "#dff3ff";
+    c.beginPath(); c.ellipse(148, 230, 9, 7, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#ffb84d";
+    c.beginPath(); c.moveTo(170, 216); c.lineTo(179, 219); c.lineTo(170, 222); c.closePath(); c.fill();
+    circle(c, "#24304a", 164, 214, 2.2);
+    line(c, "#e08a2e", 146, 238, 146, 244, 2.4); line(c, "#e08a2e", 154, 238, 154, 244, 2.4);
+  }
 }
 
 function drawPosterAndClock(c, changed) {
@@ -99,8 +122,29 @@ function drawPosterAndClock(c, changed) {
   star(c, "#ffffff", 248, 82, 6); star(c, "#ffb7d5", 308, 142, 6); star(c, "#8fd8ff", 252, 146, 5);
   fill(c, "#ffd9e8", 252, 156, 52, 6, 3);
 
+  // wall calendar between poster and clock
+  fill(c, "#ffffff", 356, 62, 60, 84, 6);
+  fill(c, "#ff5d8f", 356, 62, 60, 20, 6);
+  circle(c, "#ffffff", 368, 72, 3.4); circle(c, "#ffffff", 404, 72, 3.4);
+  c.fillStyle = "#37264f";
+  c.font = "900 34px Trebuchet MS, sans-serif";
+  c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText(changed.has("calendarDay") ? "16" : "15", 386, 108);
+  fill(c, "#e3d5f2", 366, 130, 40, 5, 2.5);
+
+  // little framed photo, top right
+  fill(c, "#a06a42", 544, 58, 46, 54, 5);
+  fill(c, changed.has("wallPhoto") ? "#ffe0ec" : "#dff3ff", 549, 63, 36, 44, 3);
+  if (changed.has("wallPhoto")) {
+    heart(c, "#ff5d8f", 567, 88, 11);
+  } else {
+    circle(c, "#ffd93d", 559, 76, 6);
+    c.fillStyle = "#57c785";
+    c.beginPath(); c.moveTo(549, 107); c.lineTo(563, 88); c.lineTo(574, 99); c.lineTo(580, 92); c.lineTo(585, 107); c.closePath(); c.fill();
+  }
+
   // clock
-  circle(c, "#37264f", 500, 100, 50);
+  circle(c, changed.has("clockFrame") ? "#ff5d8f" : "#37264f", 500, 100, 50);
   circle(c, "#fffaf0", 500, 100, 43);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
@@ -149,6 +193,8 @@ function drawBoardAndShelf(c, changed) {
     c.restore();
   });
   circle(c, "#ff5d8f", 388, 204, 6);
+  if (changed.has("boardHeart")) heart(c, "#ff5d8f", 372, 252, 12);
+  else { line(c, "#b9cfe8", 356, 246, 388, 246, 3.4); line(c, "#b9cfe8", 356, 256, 380, 256, 3.4); }
 
   // shelf with books + tiny plant
   fill(c, "#a06a42", 448, 272, 132, 10, 4);
@@ -212,8 +258,8 @@ function drawDesk(c, changed) {
   else fill(c, "#43e8b0", 356, 350, 24, 6, 3);
   fill(c, "#37264f", 312, 386, 20, 8);
   // keyboard
-  fill(c, "#fff7ea", 256, 398, 132, 12, 6);
-  for (let i = 0; i < 9; i++) fill(c, "#e3d5f2", 264 + i * 13, 402, 9, 4, 2);
+  fill(c, changed.has("keyboardColor") ? "#37264f" : "#fff7ea", 256, 398, 132, 12, 6);
+  for (let i = 0; i < 9; i++) fill(c, changed.has("keyboardColor") ? "#8fd8ff" : "#e3d5f2", 264 + i * 13, 402, 9, 4, 2);
 
   // mug with steam
   const mug = changed.has("mugColor") ? "#43c6ac" : "#ff5d8f";
@@ -250,6 +296,21 @@ function drawChairCatAndFloor(c, changed) {
     c.beginPath(); c.ellipse(300, 478, 104, 15, 0, 0, Math.PI * 2); c.stroke();
   }
 
+  if (changed.has("yarnBall")) {
+    circle(c, "#ff8fb5", 368, 472, 17);
+    c.strokeStyle = "#f2729c"; c.lineWidth = 3;
+    c.beginPath(); c.arc(368, 472, 12, 0.4, 2.6); c.stroke();
+    c.beginPath(); c.arc(368, 472, 7, 2.2, 5.4); c.stroke();
+    c.beginPath(); c.moveTo(382, 482); c.quadraticCurveTo(404, 492, 420, 482); c.stroke();
+  }
+  if (changed.has("slippers")) {
+    for (const dx of [-20, 14]) {
+      c.fillStyle = "#ffd93d";
+      c.beginPath(); c.ellipse(300 + dx, 504, 17, 8, 0, 0, Math.PI * 2); c.fill();
+      fill(c, "#ff8a5c", 300 + dx - 15, 494, 13, 9, 4);
+    }
+  }
+
   // chair (front left of desk)
   fill(c, "#4a4470", 160, 398, 84, 78, 20);
   fill(c, changed.has("chairCushion") ? "#ffd93d" : "#ff8fb5", 172, 414, 60, 46, 14);
@@ -261,8 +322,8 @@ function drawChairCatAndFloor(c, changed) {
   // floor plant on a stool (left)
   fill(c, "#a06a42", 48, 382, 56, 8, 4);
   line(c, "#8a5834", 58, 390, 54, 430, 6); line(c, "#8a5834", 94, 390, 98, 430, 6);
-  fill(c, "#e2725b", 54, 348, 44, 36, 7);
-  fill(c, "#c95a44", 50, 342, 52, 12, 5);
+  fill(c, changed.has("plantPotColor") ? "#43c6ac" : "#e2725b", 54, 348, 44, 36, 7);
+  fill(c, changed.has("plantPotColor") ? "#35a58d" : "#c95a44", 50, 342, 52, 12, 5);
   leaf(c, "#3fae6a", 76, 346, 52, -0.7);
   leaf(c, "#57c785", 76, 346, 62, -0.15);
   leaf(c, "#3fae6a", 76, 346, 54, 0.45);
@@ -278,7 +339,7 @@ function drawChairCatAndFloor(c, changed) {
   // backpack (right floor)
   fill(c, "#43c6ac", 524, 404, 56, 68, 18);
   fill(c, "#35a58d", 524, 404, 56, 20, 10);
-  fill(c, "#ffd93d", 538, 438, 28, 24, 8);
+  fill(c, changed.has("backpackPocket") ? "#ff8fb5" : "#ffd93d", 538, 438, 28, 24, 8);
   if (!changed.has("backpackStar")) star(c, "#ffffff", 552, 438, 11);
   line(c, "#2b7a68", 524, 430, 580, 430, 4);
 
@@ -308,6 +369,12 @@ function drawChairCatAndFloor(c, changed) {
     c.beginPath(); c.ellipse(484, 430, 10, 6, -0.6, 0, Math.PI * 2); c.fill();
     c.beginPath(); c.ellipse(498, 424, 10, 6, 0.6, 0, Math.PI * 2); c.fill();
     circle(c, "#ffd93d", 491, 428, 4.5);
+  }
+  if (changed.has("catBell")) {
+    c.strokeStyle = "#ff5d8f"; c.lineWidth = 6;
+    c.beginPath(); c.arc(464, 462, 15, 0.25 * Math.PI, 0.8 * Math.PI); c.stroke();
+    circle(c, "#ffd93d", 464, 478, 7);
+    circle(c, "#e0a81e", 464, 481, 2.4);
   }
   // "Z z" sleep marks
   c.fillStyle = "rgba(255,255,255,.9)";
@@ -339,7 +406,20 @@ export function drawOffice(c, level, changed) {
   star(c, "rgba(255,255,255,.5)", 66, 292, 5);
 
   drawFairyLights(c, changed);
-  drawWindow(c, p, changed);
+  if (level.mood === "festival") {
+    // party bunting under the fairy lights
+    const cols = ["#ff5d8f", "#ffd93d", "#43c6ac", "#8fd8ff", "#c9a8ff"];
+    c.strokeStyle = "rgba(55,38,79,.5)"; c.lineWidth = 2.4;
+    c.beginPath(); c.moveTo(6, 64); c.quadraticCurveTo(300, 118, 594, 64); c.stroke();
+    for (let i = 0; i < 12; i++) {
+      const t = (i + 0.5) / 12;
+      const x = 6 + t * 588;
+      const y = 64 + Math.sin(t * Math.PI) * 40;
+      c.fillStyle = cols[i % cols.length];
+      c.beginPath(); c.moveTo(x - 13, y); c.lineTo(x + 13, y); c.lineTo(x, y + 26); c.closePath(); c.fill();
+    }
+  }
+  drawWindow(c, p, changed, level.mood);
   drawPosterAndClock(c, changed);
   drawBoardAndShelf(c, changed);
   drawDesk(c, changed);

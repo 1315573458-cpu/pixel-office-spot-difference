@@ -12,7 +12,7 @@ const els = Object.fromEntries(
   ["levelText", "remainText", "foundText", "scoreText", "comboText", "timeText",
    "timerBar", "hintBtn", "hintCount", "pauseBtn", "restartBtn", "overlay",
    "overlayBadge", "overlayTitle", "overlayText", "overlayBtn", "overlayTiny",
-   "toast", "dots", "message"].map((id) => [id, document.getElementById(id)]),
+   "toast", "dots", "message", "levelGrid"].map((id) => [id, document.getElementById(id)]),
 );
 
 const params = new URLSearchParams(location.search);
@@ -31,6 +31,9 @@ const state = {
   timeLeft: 90,
   hintId: null,
   hintUntil: 0,
+  hintReadyAt: 0,
+  hintsUsed: 0,
+  floaters: [],
   shakeUntil: 0,
   lens: { panel: 0, x: 300, y: 260, visible: false },
   particles: [],
@@ -41,6 +44,26 @@ const state = {
 
 const level = () => LEVELS[state.levelIndex];
 const remaining = () => level().diffs.filter((id) => !state.found.has(id));
+
+const progress = (() => {
+  try { return JSON.parse(localStorage.getItem("pixel-office-progress") ?? "{}"); }
+  catch { return {}; }
+})();
+function saveProgress() {
+  try { localStorage.setItem("pixel-office-progress", JSON.stringify(progress)); } catch { /* offline file:// may block */ }
+}
+function starRow(n) {
+  return `<span class="stars">${"★".repeat(n)}<span class="off">${"★".repeat(3 - n)}</span></span>`;
+}
+function renderLevelGrid() {
+  els.levelGrid.innerHTML = LEVELS.map((lv, i) => {
+    const stars = progress[i]?.stars ?? 0;
+    return `<button type="button" data-level="${i}"><b>${i + 1}. ${lv.name}</b>${lv.diffs.length} diffs · ${lv.seconds}s<br>${starRow(stars)}</button>`;
+  }).join("");
+  els.levelGrid.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => startLevel(Number(btn.dataset.level), false));
+  });
+}
 
 function toast(text) {
   els.toast.textContent = text;
@@ -57,9 +80,13 @@ function syncHud() {
   els.remainText.textContent = String(remaining().length);
   els.foundText.textContent = `${state.found.size} / ${lv.diffs.length}`;
   els.scoreText.textContent = String(state.score);
-  els.comboText.textContent = `×${state.combo}`;
+  els.comboText.textContent = state.combo > 1 ? `🔥×${state.combo}` : "×1";
   els.hintCount.textContent = String(state.hintsLeft);
-  els.hintBtn.disabled = state.screen !== "playing" || state.hintsLeft <= 0;
+  const cooling = performance.now() < state.hintReadyAt;
+  els.hintBtn.disabled = state.screen !== "playing" || state.hintsLeft <= 0 || cooling;
+  els.hintBtn.firstChild.textContent = cooling
+    ? `💡 ${Math.ceil((state.hintReadyAt - performance.now()) / 1000)}s `
+    : "💡 Hint ";
   const secs = Math.max(0, Math.ceil(state.timeLeft));
   els.timeText.textContent = `${secs}s`;
   els.timerBar.style.width = `${Math.max(0, (state.timeLeft / lv.seconds) * 100)}%`;
@@ -70,12 +97,14 @@ function syncHud() {
   els.pauseBtn.textContent = state.screen === "paused" ? "Resume" : "Pause";
 }
 
-function showOverlay({ badge, title, text, button, tiny }) {
+function showOverlay({ badge, title, text, button, tiny, grid = false }) {
   els.overlayBadge.textContent = badge;
   els.overlayTitle.textContent = title;
   els.overlayText.textContent = text;
   els.overlayBtn.textContent = button;
   els.overlayTiny.textContent = tiny;
+  els.levelGrid.classList.toggle("show", grid);
+  if (grid) renderLevelGrid();
   els.overlay.classList.remove("hidden");
 }
 function hideOverlay() { els.overlay.classList.add("hidden"); }
@@ -89,6 +118,9 @@ function startLevel(index, keepScore = true) {
   state.hintsLeft = level().hints;
   state.timeLeft = level().seconds;
   state.hintId = null;
+  state.hintReadyAt = 0;
+  state.hintsUsed = 0;
+  state.floaters = [];
   state.particles = [];
   state.ripples = [];
   state.lastTickSecond = -1;
@@ -126,7 +158,8 @@ function markFound(id, panel) {
   burst(panel === 0 ? PANEL.leftX : PANEL.rightX, d.x, d.y);
   burst(panel === 0 ? PANEL.rightX : PANEL.leftX, d.x, d.y);
   sfx.found(state.combo);
-  toast(`✓ Found! +${gained}${state.combo > 1 ? `  combo ×${state.combo}` : ""}`);
+  state.floaters.push({ x: (panel === 0 ? PANEL.leftX : PANEL.rightX) + d.x, y: PANEL.y + d.y - d.r, text: `+${gained}`, at: now });
+  toast(`✓ Found! +${gained}${state.combo > 1 ? `  streak 🔥×${state.combo}` : ""}`);
   say(`${d.label}. ${remaining().length} still hiding.`);
   if (state.hintId === id) state.hintId = null;
   syncHud();
@@ -136,23 +169,30 @@ function markFound(id, panel) {
 function levelCleared() {
   const timeBonus = Math.ceil(state.timeLeft) * 10;
   state.score += timeBonus;
+  const stars = state.mistakes === 0 && state.hintsUsed === 0 ? 3
+    : state.mistakes <= 2 && state.hintsUsed <= 1 ? 2 : 1;
+  const prev = progress[state.levelIndex]?.stars ?? 0;
+  progress[state.levelIndex] = { stars: Math.max(prev, stars) };
+  saveProgress();
+  const starText = "★".repeat(stars) + "☆".repeat(3 - stars);
   if (state.levelIndex === LEVELS.length - 1) {
     state.screen = "win";
     sfx.win();
-    const stars = state.score >= 5200 ? "★★★" : state.score >= 3800 ? "★★☆" : "★☆☆";
+    const totalStars = LEVELS.reduce((sum, _lv, i) => sum + (progress[i]?.stars ?? 0), 0);
     showOverlay({
       badge: "OFFICE FULLY INSPECTED",
-      title: `You found them all! ${stars}`,
-      text: `Every mug, moon and missing bow accounted for. Final score ${state.score} (including +${timeBonus} time bonus). The cat approves.`,
+      title: `You found them all! ${starText}`,
+      text: `All 67 differences across 8 shifts accounted for. Final score ${state.score} (including +${timeBonus} time bonus), ${totalStars} of 24 stars earned. The cat approves.`,
       button: "▶ Play again",
-      tiny: "Try for a faster clear to raise your combo and stars.",
+      tiny: "Replay any shift below to chase the missing stars.",
+      grid: true,
     });
   } else {
     state.screen = "clear";
     sfx.levelClear();
     showOverlay({
       badge: `LEVEL ${state.levelIndex + 1} CLEAR`,
-      title: "Sharp eyes! 🎉",
+      title: `Sharp eyes! ${starText}`,
       text: `All ${level().diffs.length} differences found with ${Math.ceil(state.timeLeft)}s to spare (+${timeBonus} time bonus). Next: ${LEVELS[state.levelIndex + 1].name} — ${LEVELS[state.levelIndex + 1].diffs.length} differences, ${LEVELS[state.levelIndex + 1].seconds} seconds.`,
       button: `▶ Start level ${state.levelIndex + 2}`,
       tiny: LEVELS[state.levelIndex + 1].intro,
@@ -190,11 +230,12 @@ function guess(panel, x, y) {
   } else {
     state.mistakes += 1;
     state.combo = 1;
+    state.score = Math.max(0, state.score - 25);
     state.timeLeft = Math.max(0, state.timeLeft - 3);
     state.shakeUntil = performance.now() + 320;
     state.ripples.push({ panel, x, y, at: performance.now(), bad: true });
     sfx.wrong();
-    toast("✗ Not there — −3s");
+    toast("✗ Not there — −3s, −25");
     say("That spot is identical on both sides. Keep scanning…");
     syncHud();
     if (state.timeLeft <= 0) timeUp();
@@ -203,6 +244,9 @@ function guess(panel, x, y) {
 
 function useHint() {
   if (state.screen !== "playing" || state.hintsLeft <= 0) return;
+  if (performance.now() < state.hintReadyAt) return;
+  state.hintReadyAt = performance.now() + 8000;
+  state.hintsUsed += 1;
   const left = remaining();
   if (!left.length) return;
   state.hintsLeft -= 1;
@@ -292,7 +336,7 @@ function drawHeader(now) {
   ctx.fillStyle = "#ffd9e8";
   ctx.font = "800 21px Trebuchet MS, sans-serif";
   const left = remaining().length;
-  ctx.fillText(left === 1 ? "1 difference remaining" : `${left} differences remaining`, 1254, 38);
+  ctx.fillText(`${left} difference${left === 1 ? "" : "s"} remaining${state.combo > 1 ? `   🔥 streak ×${state.combo}` : ""}`, 1254, 38);
   // centre versus badge
   ctx.fillStyle = "#ff5d8f";
   ctx.beginPath(); ctx.arc(640, PANEL.y + PANEL.h / 2, 27, 0, Math.PI * 2); ctx.fill();
@@ -347,6 +391,20 @@ function render(now) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // floating score popups
+  state.floaters = state.floaters.filter((f) => now - f.at < 1100);
+  ctx.font = "900 26px Trebuchet MS, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const f of state.floaters) {
+    const t = (now - f.at) / 1100;
+    ctx.globalAlpha = 1 - t;
+    ctx.lineWidth = 5; ctx.strokeStyle = "#37264f";
+    ctx.strokeText(f.text, f.x, f.y - t * 56);
+    ctx.fillStyle = "#ffe08a";
+    ctx.fillText(f.text, f.x, f.y - t * 56);
   }
   ctx.globalAlpha = 1;
 }
@@ -433,10 +491,10 @@ els.overlayBtn.addEventListener("click", () => {
 // ---------- screenshot staging (real game states, frozen timer) ----------
 function stageShot() {
   const setups = {
-    cover:    { level: 0, found: 2, time: 64, score: 300, combo: 2 },
-    hunt:     { level: 1, found: 3, time: 47, score: 950, combo: 3 },
-    hint:     { level: 2, found: 4, time: 38, score: 1750, combo: 2, hint: true },
-    midnight: { level: 3, found: 5, time: 29, score: 2900, combo: 4 },
+    cover:    { level: 5, found: 5, time: 52, score: 2400, combo: 4 },
+    hunt:     { level: 2, found: 4, time: 47, score: 1450, combo: 3, hint: true },
+    levels:   { level: 0, found: 0, time: 90, score: 0, combo: 1, menu: true },
+    midnight: { level: 7, found: 6, time: 29, score: 3900, combo: 5 },
   };
   const setup = setups[shotMode];
   if (!setup) return false;
@@ -449,7 +507,20 @@ function stageShot() {
   state.timeLeft = setup.time;
   state.score = setup.score;
   state.combo = setup.combo;
-  if (setup.hint) {
+  if (setup.menu) {
+    state.screen = "menu";
+    progress[0] = { stars: 3 }; progress[1] = { stars: 3 };
+    progress[2] = { stars: 2 }; progress[3] = { stars: 2 }; progress[4] = { stars: 1 };
+    showOverlay({
+      badge: "A COZY PIXEL HUNT · 8 SHIFTS · 67 DIFFERENCES",
+      title: "Find every little change",
+      text: "Two offices look almost the same. Click a difference on either picture — a mug, a calendar, a sleepy cat. Clear 8 shifts from tea break to midnight deadline.",
+      button: "▶ Start level 1",
+      tiny: "Fast finds build your streak 🔥 · ★★★ for a flawless shift · wrong click −3s",
+      grid: true,
+    });
+    say("Pick a shift, or start from the morning.");
+  } else if (setup.hint) {
     state.hintsLeft = 1;
     state.hintId = remaining()[0];
     state.hintUntil = now + 60000;
@@ -463,6 +534,8 @@ function stageShot() {
 
 if (!stageShot()) {
   state.screen = "menu";
+  els.levelGrid.classList.add("show");
+  renderLevelGrid();
   syncHud();
 }
 requestAnimationFrame(frame);
