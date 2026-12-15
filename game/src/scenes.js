@@ -425,3 +425,310 @@ export function drawOffice(c, level, changed) {
   drawDesk(c, changed);
   drawChairCatAndFloor(c, changed);
 }
+
+// ---------- level 9: the server room ----------
+function drawRack(c, x, seed) {
+  fill(c, "#232946", x, 84, 132, 336, 12);
+  fill(c, "#2e3560", x + 8, 92, 116, 320, 8);
+  const cols = ["#43e8b0", "#8fd8ff", "#ffd93d", "#ff8fb5"];
+  for (let row = 0; row < 6; row++) {
+    const y = 104 + row * 52;
+    fill(c, "#1a1f3a", x + 16, y, 100, 42, 6);
+    for (let i = 0; i < 5; i++) {
+      circle(c, cols[(seed + row + i) % cols.length], x + 30 + i * 16, y + 14, 4);
+    }
+    fill(c, "#3d4678", x + 24, y + 26, 62, 6, 3);
+    fill(c, "#232946", x + 92, y + 24, 16, 10, 3);
+  }
+}
+
+export function drawServer(c, level, changed) {
+  const wall = c.createLinearGradient(0, 0, 0, 520);
+  wall.addColorStop(0, "#1b1f3d"); wall.addColorStop(0.8, "#252b52");
+  c.fillStyle = wall; c.fillRect(0, 0, 600, 520);
+  fill(c, "#141830", 0, 428, 600, 92);
+  c.strokeStyle = "#2e3560"; c.lineWidth = 3;
+  for (let x = -40; x < 640; x += 86) {
+    c.beginPath(); c.moveTo(x, 428); c.lineTo(x - 26, 520); c.stroke();
+  }
+  line(c, "#43e8b0", 0, 428, 600, 428, 3);
+  // neon sign
+  fill(c, "#10142c", 196, 22, 208, 48, 12);
+  c.strokeStyle = changed.has("srvSign") ? "#ff8fb5" : "#43e8b0"; c.lineWidth = 3;
+  rr(c, 196, 22, 208, 48, 12); c.stroke();
+  c.fillStyle = changed.has("srvSign") ? "#ffb7d5" : "#9bf0c9";
+  c.font = "900 30px Trebuchet MS, sans-serif";
+  c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText(changed.has("srvSign") ? "♥ CATS ♥" : "ONLINE", 300, 47);
+  // warning beacon
+  fill(c, "#10142c", 516, 84, 32, 12, 4);
+  circle(c, changed.has("srvLight") ? "rgba(67,232,176,.35)" : "rgba(255,77,109,.35)", 532, 70, 24);
+  c.fillStyle = changed.has("srvLight") ? "#43e8b0" : "#ff4d6d";
+  c.beginPath(); c.arc(532, 84, 15, Math.PI, 0); c.closePath(); c.fill();
+  circle(c, "#ffffff", 527, 72, 4);
+  // rocket / moon poster on the left wall strip
+  fill(c, "#10142c", 36, 104, 60, 92, 8);
+  fill(c, "#2b3560", 42, 110, 48, 80, 5);
+  if (changed.has("srvPoster")) {
+    circle(c, "#fff3b0", 66, 146, 17);
+    circle(c, "#2b3560", 76, 138, 14);
+    star(c, "#ffffff", 52, 122, 5); star(c, "#ffe9a8", 80, 172, 5);
+  } else {
+    c.fillStyle = "#ff8fb5";
+    c.beginPath(); c.ellipse(66, 146, 11, 22, 0.5, 0, Math.PI * 2); c.fill();
+    circle(c, "#dff3ff", 70, 138, 6);
+    c.fillStyle = "#ffd93d";
+    c.beginPath(); c.moveTo(54, 164); c.lineTo(48, 180); c.lineTo(62, 172); c.closePath(); c.fill();
+    star(c, "#ffffff", 50, 120, 5);
+  }
+
+  drawRack(c, 104, 0);
+  drawRack(c, 234, 2);
+  drawRack(c, 364, 1);
+  // temperature display on rack 1
+  fill(c, "#10142c", 104, 108, 72, 44, 8);
+  c.fillStyle = changed.has("srvTemp") ? "#ff8a5c" : "#8fd8ff";
+  c.font = "900 26px Trebuchet MS, sans-serif";
+  c.fillText(changed.has("srvTemp") ? "27°" : "18°", 140, 131);
+  // sticky notes on rack 1
+  fill(c, "#ffe08a", 116, 248, 26, 26, 3);
+  if (!changed.has("srvSticky")) fill(c, "#ffb7d5", 146, 252, 26, 26, 3);
+  // monitor screen on rack 2
+  fill(c, "#10142c", 252, 150, 96, 84, 8);
+  fill(c, "#1d2440", 258, 156, 84, 72, 5);
+  if (changed.has("srvScreen")) {
+    heart(c, "#ff5d8f", 300, 196, 24);
+  } else {
+    c.strokeStyle = "#43e8b0"; c.lineWidth = 4; c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(264, 212); c.lineTo(282, 190); c.lineTo(296, 202);
+    c.lineTo(312, 176); c.lineTo(336, 186);
+    c.stroke();
+    line(c, "#3d4678", 264, 220, 336, 220, 3);
+  }
+  // hanging cable between rack 1 and 2
+  c.strokeStyle = changed.has("srvCable") ? "#43c6ac" : "#ff8fb5";
+  c.lineWidth = 7; c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(206, 250);
+  c.bezierCurveTo(196, 300, 216, 330, 206, 372);
+  c.stroke();
+  fill(c, "#ffd93d", 198, 368, 16, 18, 4);
+  // cooling fan on rack 3
+  circle(c, "#10142c", 452, 196, 42);
+  circle(c, "#1d2440", 452, 196, 36);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5 + 0.4;
+    c.save(); c.translate(452, 196); c.rotate(a);
+    c.fillStyle = changed.has("srvFan") ? "#ff8fb5" : "#8fd8ff";
+    c.beginPath(); c.ellipse(0, -17, 6.5, 14, 0.55, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  circle(c, "#ffd93d", 452, 196, 9);
+  // plant on top of rack 3
+  fill(c, "#e2725b", 438, 100, 28, 22, 5);
+  leaf(c, "#3fae6a", 452, 102, 30, -0.6);
+  leaf(c, "#57c785", 452, 102, 36, 0.1);
+  leaf(c, "#3fae6a", 452, 102, 28, 0.7);
+  if (changed.has("srvPlant")) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      circle(c, "#ff8fb5", 452 + Math.cos(a) * 8, 82 + Math.sin(a) * 8, 6.5);
+    }
+    circle(c, "#ffd93d", 452, 82, 5.5);
+  }
+  // crate + mug (bottom left)
+  fill(c, "#8a5834", 52, 428, 72, 52, 6);
+  line(c, "#6e4525", 52, 454, 124, 454, 4);
+  const mug = changed.has("srvMug") ? "#43c6ac" : "#ff5d8f";
+  fill(c, mug, 74, 398, 28, 30, 6);
+  heart(c, "#ffffff", 88, 414, 6.5);
+  // rubber duck on the floor
+  if (changed.has("srvDuck")) {
+    c.fillStyle = "#ffd93d";
+    c.beginPath(); c.ellipse(150, 472, 24, 16, 0, 0, Math.PI * 2); c.fill();
+    circle(c, "#ffd93d", 168, 454, 13);
+    c.fillStyle = "#ff8a5c";
+    c.beginPath(); c.ellipse(181, 457, 8, 5, 0, 0, Math.PI * 2); c.fill();
+    circle(c, "#24304a", 171, 450, 2.6);
+    c.fillStyle = "#f2c230";
+    c.beginPath(); c.ellipse(144, 470, 12, 8, -0.4, 0, Math.PI * 2); c.fill();
+  }
+  // cardboard box, cat may pop out
+  fill(c, "#c98d5f", 416, 452, 104, 54, 6);
+  fill(c, "#b57a4e", 416, 452, 104, 16, 6);
+  line(c, "#96633c", 468, 452, 468, 506, 4);
+  c.fillStyle = "#a06a42";
+  c.beginPath(); c.moveTo(416, 452); c.lineTo(398, 432); c.lineTo(440, 446); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(520, 452); c.lineTo(538, 432); c.lineTo(496, 446); c.closePath(); c.fill();
+  if (changed.has("srvCat")) {
+    circle(c, "#ffb84d", 468, 438, 24);
+    c.fillStyle = "#ffb84d";
+    c.beginPath(); c.moveTo(450, 426); c.lineTo(452, 406); c.lineTo(466, 420); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(472, 420); c.lineTo(486, 406); c.lineTo(488, 428); c.closePath(); c.fill();
+    c.fillStyle = "#ff8fb5";
+    c.beginPath(); c.moveTo(454, 422); c.lineTo(455, 414); c.lineTo(461, 420); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(477, 419); c.lineTo(483, 414); c.lineTo(484, 423); c.closePath(); c.fill();
+    circle(c, "#24304a", 459, 438, 3); circle(c, "#24304a", 477, 438, 3);
+    circle(c, "#ff8fb5", 468, 445, 3.6);
+    c.fillStyle = "#ffb84d";
+    c.beginPath(); c.ellipse(438, 456, 13, 9, 0.5, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(498, 456, 13, 9, -0.5, 0, Math.PI * 2); c.fill();
+  }
+  void level;
+}
+
+// ---------- level 10: rooftop night ----------
+export function drawRooftop(c, level, changed) {
+  const sky = c.createLinearGradient(0, 0, 0, 520);
+  sky.addColorStop(0, "#1c2150"); sky.addColorStop(0.62, "#3a3a75"); sky.addColorStop(1, "#5a4a86");
+  c.fillStyle = sky; c.fillRect(0, 0, 600, 520);
+  for (let i = 0; i < 40; i++) {
+    const x = (i * 83) % 592 + 4, y = (i * 47) % 210 + 8;
+    star(c, i % 3 ? "rgba(255,255,255,.8)" : "#ffe9a8", x, y, i % 4 === 0 ? 5 : 3);
+  }
+  // moon
+  circle(c, "rgba(255,243,176,.25)", 498, 88, 52);
+  circle(c, "#fff3b0", 498, 88, 34);
+  if (changed.has("roofMoon")) circle(c, "#262a5e", 516, 76, 29);
+  else { circle(c, "#f2df9a", 486, 78, 7); circle(c, "#f2df9a", 508, 100, 5); }
+  // UFO visitor
+  if (changed.has("roofUfo")) {
+    circle(c, "rgba(155,240,201,.3)", 148, 132, 34);
+    c.fillStyle = "#9bf0c9";
+    c.beginPath(); c.ellipse(148, 108, 44, 15, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#dff3ff";
+    c.beginPath(); c.ellipse(148, 98, 24, 15, 0, Math.PI, 0); c.closePath(); c.fill();
+    circle(c, "#57c785", 148, 96, 8);
+    for (const dx of [-30, -10, 10, 30]) circle(c, "#ffd93d", 148 + dx, 112, 4);
+    c.fillStyle = "rgba(255,243,176,.35)";
+    c.beginPath(); c.moveTo(132, 120); c.lineTo(164, 120); c.lineTo(180, 168); c.lineTo(116, 168); c.closePath(); c.fill();
+  }
+  // string lights
+  c.strokeStyle = "rgba(255,255,255,.5)"; c.lineWidth = 2.4;
+  c.beginPath(); c.moveTo(6, 34); c.quadraticCurveTo(300, 96, 594, 34); c.stroke();
+  const bulbCols = ["#ffd93d", "#ff8fb5", "#8fd8ff", "#9bf0c9"];
+  for (let i = 0; i < 13; i++) {
+    const t = (i + 0.5) / 13;
+    const x = 6 + t * 588;
+    const y = 34 + Math.sin(t * Math.PI) * 44;
+    let col = bulbCols[i % bulbCols.length];
+    if (changed.has("roofLights") && i === 6) col = "#ff4d6d";
+    circle(c, "rgba(255,240,180,.4)", x, y + 8, 10);
+    circle(c, col, x, y + 8, 5.5);
+  }
+  // skyline
+  const towers = [[0, 210, 74, 190], [70, 168, 62, 232], [128, 232, 84, 168], [208, 186, 66, 214],
+                  [270, 150, 58, 250], [324, 218, 78, 182], [398, 178, 64, 222], [458, 236, 70, 164], [524, 196, 76, 204]];
+  towers.forEach(([x, y, w, h], ti) => {
+    fill(c, ti % 2 ? "#2b2f5e" : "#23274f", x, y, w, h);
+    for (let wy = y + 16; wy < y + h - 14; wy += 26) {
+      for (let wx = x + 10; wx < x + w - 12; wx += 20) {
+        const lit = ((wx * 7 + wy * 13 + ti) % 5) < 3;
+        fill(c, lit ? "#ffe9a8" : "#3d4678", wx, wy, 10, 13, 2);
+      }
+    }
+  });
+  // heart window on the left tower
+  if (changed.has("roofWindow")) {
+    fill(c, "#2b2f5e", 98, 286, 40, 40, 4);
+    heart(c, "#ff5d8f", 118, 306, 14);
+  }
+  // neon sign on the middle tower
+  fill(c, "#171a38", 238, 188, 116, 46, 10);
+  c.strokeStyle = changed.has("roofNeon") ? "#ff8fb5" : "#8fd8ff"; c.lineWidth = 3;
+  rr(c, 238, 188, 116, 46, 10); c.stroke();
+  c.fillStyle = changed.has("roofNeon") ? "#ffb7d5" : "#aee6ff";
+  c.font = "900 27px Trebuchet MS, sans-serif";
+  c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText(changed.has("roofNeon") ? "MEOW" : "OPEN", 296, 212);
+  // water tower (right)
+  line(c, "#4a3a63", 428, 300, 440, 238, 7); line(c, "#4a3a63", 484, 300, 472, 238, 7);
+  fill(c, "#7a5a8f", 420, 168, 72, 72, 10);
+  c.fillStyle = "#5a4470";
+  c.beginPath(); c.moveTo(414, 170); c.lineTo(456, 136); c.lineTo(498, 170); c.closePath(); c.fill();
+  line(c, "#4a3a63", 420, 196, 492, 196, 4); line(c, "#4a3a63", 420, 218, 492, 218, 4);
+  line(c, "#e3d5f2", 456, 136, 456, 112, 4);
+  c.fillStyle = changed.has("roofTower") ? "#43c6ac" : "#ff5d8f";
+  c.beginPath(); c.moveTo(456, 112); c.lineTo(482, 119); c.lineTo(456, 127); c.closePath(); c.fill();
+  // antenna + dish (far right)
+  line(c, "#c9b8e8", 540, 330, 540, 238, 5);
+  line(c, "#c9b8e8", 520, 262, 560, 262, 4);
+  line(c, "#c9b8e8", 526, 286, 554, 286, 4);
+  circle(c, changed.has("roofAntenna") ? "rgba(67,232,176,.4)" : "rgba(255,77,109,.4)", 540, 232, 16);
+  circle(c, changed.has("roofAntenna") ? "#43e8b0" : "#ff4d6d", 540, 232, 7);
+  c.fillStyle = "#e3d5f2";
+  c.beginPath(); c.ellipse(566, 306, 22, 10, -0.7, 0, Math.PI * 2); c.fill();
+
+  // rooftop floor + railing
+  fill(c, "#3d3560", 0, 400, 600, 120);
+  fill(c, "#4a4272", 0, 400, 600, 14);
+  c.strokeStyle = "#c9b8e8"; c.lineWidth = 5; c.lineCap = "round";
+  line(c, "#c9b8e8", 0, 356, 600, 356, 6);
+  line(c, "#8f76d6", 0, 384, 600, 384, 4);
+  for (let x = 24; x < 600; x += 48) line(c, "#8f76d6", x, 356, x, 400, 4);
+  // telescope (left)
+  line(c, "#37264f", 206, 430, 186, 478, 7);
+  line(c, "#37264f", 206, 430, 228, 478, 7);
+  line(c, "#37264f", 206, 430, 206, 480, 7);
+  c.save(); c.translate(206, 404); c.rotate(changed.has("roofTelescope") ? -0.85 : -0.45);
+  fill(c, "#ffd93d", -14, -52, 28, 62, 10);
+  fill(c, "#ff8a5c", -14, -52, 28, 14, 7);
+  fill(c, "#37264f", -8, 8, 16, 16, 5);
+  c.restore();
+  if (changed.has("roofTelescope")) star(c, "#ffe9a8", 158, 330, 10);
+  // planter (bottom left)
+  fill(c, "#a06a42", 44, 452, 88, 40, 8);
+  leaf(c, "#3fae6a", 66, 456, 40, -0.6);
+  leaf(c, "#57c785", 88, 456, 46, 0);
+  leaf(c, "#3fae6a", 110, 456, 38, 0.6);
+  if (changed.has("roofPlant")) {
+    for (const fx of [62, 88, 114]) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        circle(c, "#ff8fb5", fx + Math.cos(a) * 7, 428 + Math.sin(a) * 7, 6);
+      }
+      circle(c, "#ffd93d", fx, 428, 5);
+    }
+  }
+  // cat sitting on the railing, scarf when changed
+  c.fillStyle = "#ffb84d";
+  c.beginPath(); c.ellipse(362, 338, 26, 20, 0, 0, Math.PI * 2); c.fill();
+  circle(c, "#ffb84d", 362, 310, 18);
+  c.beginPath(); c.moveTo(348, 300); c.lineTo(350, 284); c.lineTo(362, 296); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(364, 296); c.lineTo(376, 284); c.lineTo(378, 302); c.closePath(); c.fill();
+  c.fillStyle = "#ff8fb5";
+  c.beginPath(); c.moveTo(351, 297); c.lineTo(352, 290); c.lineTo(358, 296); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(368, 295); c.lineTo(374, 290); c.lineTo(375, 298); c.closePath(); c.fill();
+  circle(c, "#24304a", 355, 310, 2.8); circle(c, "#24304a", 369, 310, 2.8);
+  circle(c, "#ff8fb5", 362, 316, 3.2);
+  c.strokeStyle = "#ffb84d"; c.lineWidth = 10;
+  c.beginPath(); c.moveTo(386, 346); c.quadraticCurveTo(410, 340, 406, 316); c.stroke();
+  if (changed.has("roofCat")) {
+    fill(c, "#ff5d8f", 342, 322, 40, 12, 6);
+    fill(c, "#f2729c", 372, 330, 12, 30, 5);
+    line(c, "#ffd93d", 372, 348, 384, 348, 4);
+  }
+  // picnic blanket + cake (bottom right)
+  c.fillStyle = "#ff8fb5";
+  c.beginPath(); c.ellipse(472, 478, 92, 30, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#ffb7d5";
+  c.beginPath(); c.ellipse(472, 478, 64, 20, 0, 0, Math.PI * 2); c.fill();
+  if (changed.has("roofCake")) {
+    fill(c, "#ffffff", 446, 452, 52, 22, 6);
+    fill(c, "#ff8fb5", 446, 452, 52, 9, 5);
+    fill(c, "#fff7ea", 454, 434, 36, 20, 6);
+    circle(c, "#ff4d6d", 472, 430, 7);
+    line(c, "#57c785", 472, 424, 478, 416, 3);
+  } else {
+    fill(c, "#43c6ac", 458, 448, 28, 26, 6);
+    heart(c, "#ffffff", 472, 462, 7);
+  }
+  void level;
+}
+
+export function drawScene(c, level, changed) {
+  if (level.scene === "server") return drawServer(c, level, changed);
+  if (level.scene === "rooftop") return drawRooftop(c, level, changed);
+  return drawOffice(c, level, changed);
+}

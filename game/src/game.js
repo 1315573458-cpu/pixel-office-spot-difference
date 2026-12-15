@@ -2,8 +2,8 @@
 // Game state, input (mouse + keyboard lens), timer pressure, combo scoring,
 // hints, particles and the side-by-side panel rendering.
 
-import { LEVELS, DIFFERENCES, PANEL } from "./levels.js";
-import { drawOffice } from "./scenes.js";
+import { LEVELS, DIFFERENCES, PANEL, TOTAL_DIFFS } from "./levels.js";
+import { drawScene } from "./scenes.js";
 import { sfx } from "./audio.js";
 
 const canvas = document.getElementById("stage");
@@ -12,7 +12,7 @@ const els = Object.fromEntries(
   ["levelText", "remainText", "foundText", "scoreText", "comboText", "timeText",
    "timerBar", "hintBtn", "hintCount", "pauseBtn", "restartBtn", "overlay",
    "overlayBadge", "overlayTitle", "overlayText", "overlayBtn", "overlayTiny",
-   "toast", "dots", "message", "levelGrid"].map((id) => [id, document.getElementById(id)]),
+   "toast", "dots", "message", "levelGrid", "overlayExtra", "overlayBtn2"].map((id) => [id, document.getElementById(id)]),
 );
 
 const params = new URLSearchParams(location.search);
@@ -27,6 +27,8 @@ const state = {
   combo: 1,
   lastFindAt: 0,
   mistakes: 0,
+  clicks: 0,
+  bestCombo: 1,
   hintsLeft: 3,
   timeLeft: 90,
   hintId: null,
@@ -55,14 +57,35 @@ function saveProgress() {
 function starRow(n) {
   return `<span class="stars">${"★".repeat(n)}<span class="off">${"★".repeat(3 - n)}</span></span>`;
 }
+const thumbCache = new Map();
+function levelThumb(i) {
+  if (!thumbCache.has(i)) {
+    const off = document.createElement("canvas");
+    off.width = 300; off.height = 260;
+    const oc = off.getContext("2d");
+    oc.scale(0.5, 0.5);
+    drawScene(oc, LEVELS[i], new Set());
+    thumbCache.set(i, off.toDataURL("image/jpeg", 0.72));
+  }
+  return thumbCache.get(i);
+}
+function totalStars() {
+  return LEVELS.reduce((sum, _lv, i) => sum + (progress[i]?.stars ?? 0), 0);
+}
+function clearedCount() {
+  return LEVELS.filter((_lv, i) => (progress[i]?.stars ?? 0) > 0).length;
+}
 function renderLevelGrid() {
   els.levelGrid.innerHTML = LEVELS.map((lv, i) => {
     const stars = progress[i]?.stars ?? 0;
-    return `<button type="button" data-level="${i}"><b>${i + 1}. ${lv.name}</b>${lv.diffs.length} diffs · ${lv.seconds}s<br>${starRow(stars)}</button>`;
+    return `<button type="button" data-level="${i}"><img alt="" src="${levelThumb(i)}"><b>${i + 1}. ${lv.name}</b><span>${lv.diffs.length} diffs · ${lv.seconds}s</span>${starRow(stars)}</button>`;
   }).join("");
   els.levelGrid.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => startLevel(Number(btn.dataset.level), false));
   });
+}
+function progressHeader() {
+  return `<div class="progressHead">★ ${totalStars()} / ${LEVELS.length * 3} stars &nbsp;·&nbsp; ${clearedCount()} / ${LEVELS.length} scenes cleared &nbsp;·&nbsp; ${TOTAL_DIFFS} differences in all</div>`;
 }
 
 function toast(text) {
@@ -97,13 +120,19 @@ function syncHud() {
   els.pauseBtn.textContent = state.screen === "paused" ? "Resume" : "Pause";
 }
 
-function showOverlay({ badge, title, text, button, tiny, grid = false }) {
+function showOverlay({ badge, title, text, button, tiny, grid = false, extra = "", button2 = null, wide = false }) {
   els.overlayBadge.textContent = badge;
   els.overlayTitle.textContent = title;
   els.overlayText.textContent = text;
   els.overlayBtn.textContent = button;
   els.overlayTiny.textContent = tiny;
+  els.overlayExtra.innerHTML = extra;
+  els.overlayBtn2.classList.toggle("hiddenBtn", !button2);
+  if (button2) els.overlayBtn2.textContent = button2;
   els.levelGrid.classList.toggle("show", grid);
+  document.querySelector(".how").style.display =
+    state.screen === "menu" ? "" : "none";
+  els.overlay.querySelector(".card").classList.toggle("wide", wide || grid);
   if (grid) renderLevelGrid();
   els.overlay.classList.remove("hidden");
 }
@@ -115,6 +144,8 @@ function startLevel(index, keepScore = true) {
   state.foundAt = new Map();
   state.combo = 1;
   state.mistakes = 0;
+  state.clicks = 0;
+  state.bestCombo = 1;
   state.hintsLeft = level().hints;
   state.timeLeft = level().seconds;
   state.hintId = null;
@@ -149,6 +180,7 @@ function markFound(id, panel) {
   const now = performance.now();
   state.combo = now - state.lastFindAt < 6000 && state.found.size > 0
     ? Math.min(state.combo + 1, 8) : 1;
+  state.bestCombo = Math.max(state.bestCombo, state.combo);
   state.lastFindAt = now;
   state.found.add(id);
   state.foundAt.set(id, now);
@@ -166,36 +198,58 @@ function markFound(id, panel) {
   if (remaining().length === 0) levelCleared();
 }
 
+function starsFor(accuracy) {
+  if (accuracy >= 90 && state.hintsUsed === 0) return 3;
+  if (accuracy >= 80) return 2;
+  return 1;
+}
+function resultStats(stars, timeBonus) {
+  const total = level().diffs.length;
+  const accuracy = state.clicks ? Math.round((total / state.clicks) * 100) : 100;
+  const big = `<div class="bigStars">${"★".repeat(stars)}<span class="off">${"★".repeat(3 - stars)}</span></div>`;
+  const cells = [
+    [`${total} / ${total}`, "DIFFERENCES"],
+    [`${state.score}`, "SCORE"],
+    [`${Math.ceil(state.timeLeft)}s`, "TIME LEFT"],
+    [`🔥 ×${state.bestCombo}`, "BEST STREAK"],
+    [`${accuracy}%`, "ACCURACY"],
+    [`${state.hintsUsed}`, "HINTS USED"],
+  ].map(([v, l]) => `<div class="statCell"><b>${v}</b><span>${l}</span></div>`).join("");
+  return `${big}<div class="statGrid">${cells}</div><p class="starRule">★ finish &nbsp;·&nbsp; ★★ 80% accuracy &nbsp;·&nbsp; ★★★ 90% accuracy, no hints &nbsp;(+${timeBonus} time bonus)</p>`;
+}
 function levelCleared() {
   const timeBonus = Math.ceil(state.timeLeft) * 10;
   state.score += timeBonus;
-  const stars = state.mistakes === 0 && state.hintsUsed === 0 ? 3
-    : state.mistakes <= 2 && state.hintsUsed <= 1 ? 2 : 1;
+  const accuracy = state.clicks ? (level().diffs.length / state.clicks) * 100 : 100;
+  const stars = starsFor(accuracy);
   const prev = progress[state.levelIndex]?.stars ?? 0;
   progress[state.levelIndex] = { stars: Math.max(prev, stars) };
   saveProgress();
-  const starText = "★".repeat(stars) + "☆".repeat(3 - stars);
   if (state.levelIndex === LEVELS.length - 1) {
     state.screen = "win";
     sfx.win();
-    const totalStars = LEVELS.reduce((sum, _lv, i) => sum + (progress[i]?.stars ?? 0), 0);
     showOverlay({
-      badge: "OFFICE FULLY INSPECTED",
-      title: `You found them all! ${starText}`,
-      text: `All 67 differences across 8 shifts accounted for. Final score ${state.score} (including +${timeBonus} time bonus), ${totalStars} of 24 stars earned. The cat approves.`,
+      badge: "EVERY SCENE INSPECTED",
+      title: "You found them all!",
+      text: `All ${TOTAL_DIFFS} differences across ${LEVELS.length} scenes accounted for. The cat approves.`,
       button: "▶ Play again",
-      tiny: "Replay any shift below to chase the missing stars.",
+      button2: "↻ Replay rooftop",
+      tiny: "Replay any scene below to chase the missing stars.",
+      extra: resultStats(stars, timeBonus) + progressHeader(),
       grid: true,
     });
   } else {
     state.screen = "clear";
     sfx.levelClear();
+    const next = LEVELS[state.levelIndex + 1];
     showOverlay({
-      badge: `LEVEL ${state.levelIndex + 1} CLEAR`,
-      title: `Sharp eyes! ${starText}`,
-      text: `All ${level().diffs.length} differences found with ${Math.ceil(state.timeLeft)}s to spare (+${timeBonus} time bonus). Next: ${LEVELS[state.levelIndex + 1].name} — ${LEVELS[state.levelIndex + 1].diffs.length} differences, ${LEVELS[state.levelIndex + 1].seconds} seconds.`,
-      button: `▶ Start level ${state.levelIndex + 2}`,
-      tiny: LEVELS[state.levelIndex + 1].intro,
+      badge: `LEVEL ${state.levelIndex + 1} CLEAR · ${level().name.toUpperCase()}`,
+      title: "Sharp eyes!",
+      text: `Next unlocked: ${next.name} — ${next.diffs.length} differences, ${next.seconds} seconds. ${next.intro}`,
+      button: `▶ Next: ${next.name}`,
+      button2: "↻ Replay",
+      tiny: "",
+      extra: resultStats(stars, timeBonus),
     });
   }
   syncHud();
@@ -215,27 +269,39 @@ function timeUp() {
   syncHud();
 }
 
+const CLICK_SCALE = 1.12; // generous and identical on every level
 function guess(panel, x, y) {
   if (state.screen !== "playing") return;
-  const scale = level().radiusScale;
+  // Re-clicking an already-found difference is free, never a mistake.
+  for (const id of state.found) {
+    const d = DIFFERENCES[id];
+    if (Math.hypot(x - d.x, y - d.y) <= d.r * CLICK_SCALE) {
+      toast("✓ Already found that one");
+      return;
+    }
+  }
+  state.clicks += 1;
   let best = null;
   let bestDist = Infinity;
   for (const id of remaining()) {
     const d = DIFFERENCES[id];
-    const dist = Math.hypot(x - d.x, y - d.y);
-    if (dist <= d.r * scale && dist < bestDist) { best = id; bestDist = dist; }
+    const spots = d.alt ? [{ x: d.x, y: d.y }, d.alt] : [{ x: d.x, y: d.y }];
+    for (const spot of spots) {
+      const dist = Math.hypot(x - spot.x, y - spot.y);
+      if (dist <= d.r * CLICK_SCALE && dist < bestDist) { best = id; bestDist = dist; }
+    }
   }
   if (best) {
     markFound(best, panel);
   } else {
     state.mistakes += 1;
     state.combo = 1;
-    state.score = Math.max(0, state.score - 25);
-    state.timeLeft = Math.max(0, state.timeLeft - 3);
+    state.score = Math.max(0, state.score - 10);
+    state.timeLeft = Math.max(0, state.timeLeft - 2);
     state.shakeUntil = performance.now() + 320;
     state.ripples.push({ panel, x, y, at: performance.now(), bad: true });
     sfx.wrong();
-    toast("✗ Not there — −3s, −25");
+    toast("✗ Not there — −2s");
     say("That spot is identical on both sides. Keep scanning…");
     syncHud();
     if (state.timeLeft <= 0) timeUp();
@@ -280,7 +346,7 @@ function drawPanel(panelX, label, changed, now) {
   ctx.translate(panelX + shake, PANEL.y);
   ctx.save();
   ctx.beginPath(); ctx.roundRect(0, 0, PANEL.w, PANEL.h, 18); ctx.clip();
-  drawOffice(ctx, level(), changed);
+  drawScene(ctx, level(), changed);
   ctx.restore();
   ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(0, 0, PANEL.w, PANEL.h, 18); ctx.stroke();
@@ -488,13 +554,17 @@ els.overlayBtn.addEventListener("click", () => {
   else if (state.screen === "paused") togglePause();
 });
 
+els.overlayBtn2.addEventListener("click", () => {
+  if (state.screen === "clear" || state.screen === "win") startLevel(state.levelIndex, state.levelIndex > 0);
+});
+
 // ---------- screenshot staging (real game states, frozen timer) ----------
 function stageShot() {
   const setups = {
-    cover:    { level: 5, found: 5, time: 52, score: 2400, combo: 4 },
-    hunt:     { level: 2, found: 4, time: 47, score: 1450, combo: 3, hint: true },
-    levels:   { level: 0, found: 0, time: 90, score: 0, combo: 1, menu: true },
-    midnight: { level: 7, found: 6, time: 29, score: 3900, combo: 5 },
+    cover:   { level: 5, found: 4, time: 58, score: 1800, combo: 4 },
+    hunt:    { level: 8, found: 5, time: 63, score: 2600, combo: 3, hint: true },
+    levels:  { level: 0, found: 0, time: 90, score: 0, combo: 1, menu: true },
+    results: { level: 5, found: 9, time: 41, score: 0, combo: 6, results: true },
   };
   const setup = setups[shotMode];
   if (!setup) return false;
@@ -507,19 +577,26 @@ function stageShot() {
   state.timeLeft = setup.time;
   state.score = setup.score;
   state.combo = setup.combo;
+  state.bestCombo = setup.combo;
   if (setup.menu) {
     state.screen = "menu";
-    progress[0] = { stars: 3 }; progress[1] = { stars: 3 };
-    progress[2] = { stars: 2 }; progress[3] = { stars: 2 }; progress[4] = { stars: 1 };
+    [3, 3, 2, 3, 2, 3, 1, 2].forEach((stars, i) => { progress[i] = { stars }; });
     showOverlay({
-      badge: "A COZY PIXEL HUNT · 8 SHIFTS · 67 DIFFERENCES",
+      badge: `A COZY PIXEL HUNT · ${LEVELS.length} SCENES · ${TOTAL_DIFFS} DIFFERENCES`,
       title: "Find every little change",
-      text: "Two offices look almost the same. Click a difference on either picture — a mug, a calendar, a sleepy cat. Clear 8 shifts from tea break to midnight deadline.",
+      text: "Two pictures look almost the same. Click a difference on either one — a mug, a server, a cat in a box. From tea break to a rooftop under the moon.",
       button: "▶ Start level 1",
-      tiny: "Fast finds build your streak 🔥 · ★★★ for a flawless shift · wrong click −3s",
+      tiny: "Fast finds build your streak 🔥 · ★★★ at 90% accuracy with no hints · wrong click −2s",
+      extra: progressHeader(),
       grid: true,
     });
-    say("Pick a shift, or start from the morning.");
+    say("Pick a scene, or start from the morning.");
+  } else if (setup.results) {
+    state.clicks = 10; // 9 found, 1 miss: 90% accuracy, no hints, three stars
+    state.hintsUsed = 0;
+    state.score = 3650;
+    levelCleared();
+    say("Office Party cleared — every difference found.");
   } else if (setup.hint) {
     state.hintsLeft = 1;
     state.hintId = remaining()[0];
@@ -534,7 +611,9 @@ function stageShot() {
 
 if (!stageShot()) {
   state.screen = "menu";
+  els.overlayExtra.innerHTML = progressHeader();
   els.levelGrid.classList.add("show");
+  els.overlay.querySelector(".card").classList.add("wide");
   renderLevelGrid();
   syncHud();
 }
