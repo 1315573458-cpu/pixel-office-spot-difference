@@ -9,12 +9,16 @@ A cozy spot-the-difference game set in a pixel office, built for the
 "Make the best spot the difference game" bounty.
 
 Two near-identical offices sit side by side. Click a difference on either
-picture to mark it on both. Four levels — Day Shift, Afternoon Focus,
-Evening Glow and Midnight Deadline — raise the count from 5 to 11
-differences while the timer shrinks. Faster finds build a combo multiplier,
-wrong clicks cost 3 seconds, and a limited hint sparkles around one hiding
-place. Play with mouse, or move the golden lens with the arrow keys and
-mark with Enter.
+picture to mark it on both. Eight shifts — Day Shift, Tea Break, Afternoon
+Focus, Rainy Window, Evening Glow, Office Party, Late Meeting and Midnight
+Deadline — hold 67 differences in total, rising from 5 to 11 per shift while
+the light, weather and click radius tighten. Fast finds build a streak
+multiplier with floating score popups and confetti; wrong clicks cost
+3 seconds and 25 points; hints sparkle around one hiding place but cool
+down for 8 seconds. Every shift awards up to three stars (flawless play
+earns all three), and the shift-select grid remembers your stars between
+visits. Play with mouse, or move the golden lens with the arrow keys and
+mark with Enter (H hint, P pause, R restart).
 
 ## Play
 
