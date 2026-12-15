@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Office — Spot the Difference</title>
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+<main id="app">
+  <header id="hud">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span></span><span></span></div>
+      <div>
+        <h1>Pixel Office</h1>
+        <p>Spot the Difference</p>
+      </div>
+    </div>
+    <div class="stat" id="levelStat"><label>LEVEL</label><strong id="levelText">1 / 4</strong></div>
+    <div class="stat big" id="remainStat"><label>REMAINING</label><strong id="remainText">5</strong></div>
+    <div class="stat"><label>FOUND</label><strong id="foundText">0 / 5</strong></div>
+    <div class="stat"><label>SCORE</label><strong id="scoreText">0</strong></div>
+    <div class="stat"><label>COMBO</label><strong id="comboText">×1</strong></div>
+    <div class="timerBox">
+      <div class="timerTop"><label>TIME</label><strong id="timeText">90s</strong></div>
+      <div class="timerTrack"><div id="timerBar"></div></div>
+    </div>
+    <div class="actions">
+      <button id="hintBtn" type="button">💡 Hint <span id="hintCount">3</span></button>
+      <button id="pauseBtn" type="button">Pause</button>
+      <button id="restartBtn" type="button">Restart</button>
+    </div>
+  </header>
+
+  <section id="stageWrap">
+    <canvas id="stage" width="1280" height="640" aria-label="Two pixel office pictures side by side. Click a difference on either picture."></canvas>
+    <div id="overlay">
+      <div class="card">
+        <div class="cardBadge" id="overlayBadge">A COZY PIXEL HUNT</div>
+        <h2 id="overlayTitle">Find every little change</h2>
+        <p id="overlayText">Two offices look almost the same. Click a difference on either picture — a mug, a clock, a sleepy cat. Clear 4 levels before the timer runs out.</p>
+        <div class="how">
+          <span>🖱️ Click either panel</span><span>⌨️ Arrows + Enter</span><span>H = hint</span><span>Wrong click −3s</span>
+        </div>
+        <button id="overlayBtn" type="button">▶ Start level 1</button>
+        <p class="tiny" id="overlayTiny">Faster finds build your combo. Hints are precious.</p>
+      </div>
+    </div>
+    <div id="toast" role="status"></div>
+  </section>
+
+  <footer id="foot">
+    <div id="dots" aria-label="Difference progress"></div>
+    <p id="message">Compare the two offices. Several differences are hiding in plain sight.</p>
+    <p class="keys">H hint · P pause · R restart · ←→↑↓ move lens · Enter mark</p>
+  </footer>
+</main>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
