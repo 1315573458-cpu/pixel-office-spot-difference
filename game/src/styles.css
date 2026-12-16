@@ -111,3 +111,7 @@ button:disabled { opacity: .45; cursor: default; transform: none; }
 .statCell b { display: block; font-size: 24px; color: #37264f; }
 .statCell span { font-size: 10.5px; letter-spacing: 1.6px; font-weight: 900; color: #b93a63; }
 .starRule { font-size: 13px !important; color: #8a739e; font-weight: 800; margin-top: 8px !important; }
+
+#hintBtn:disabled { opacity: .9; }
+.stat label { font-size: 12px; }
+.stat strong { font-size: 24px; }

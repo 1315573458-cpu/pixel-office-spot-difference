@@ -562,7 +562,7 @@ els.overlayBtn2.addEventListener("click", () => {
 function stageShot() {
   const setups = {
     cover:   { level: 5, found: 4, time: 58, score: 1800, combo: 4 },
-    hunt:    { level: 8, found: 5, time: 63, score: 2600, combo: 3, hint: true },
+    hunt:    { level: 9, found: 4, time: 63, score: 2600, combo: 3, hint: true },
     levels:  { level: 0, found: 0, time: 90, score: 0, combo: 1, menu: true },
     results: { level: 5, found: 9, time: 41, score: 0, combo: 6, results: true },
   };
@@ -599,6 +599,8 @@ function stageShot() {
     say("Office Party cleared — every difference found.");
   } else if (setup.hint) {
     state.hintsLeft = 1;
+    state.hintReadyAt = now + 6000;
+    state.hintsUsed = 1;
     state.hintId = remaining()[0];
     state.hintUntil = now + 60000;
     say("A hint sparkles around one hiding place… (−50)");
